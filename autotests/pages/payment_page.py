@@ -39,7 +39,6 @@ class PaymentPage(BasePage):
     def get_cvc_error(self):
         return self.find_element(self.CVC_ERROR).text
 
-
     def fill_form(self, card_num, month, year, owner, cvc):
         self.fill_input(self.CARD_NUM, card_num)
         self.fill_input(self.MONTH, month)
@@ -51,32 +50,11 @@ class PaymentPage(BasePage):
         self.click(self.SUBMIT)
 
     def get_success_message(self):
-        try:
-            element = self.find_element(self.APPROVED_MESSAGE)
-            return element.text
-        except:
-            # Если элемента нет — возвращаем пустую строку или None
-            return None
+        """Проверяет, видимо ли сообщение об успехе."""
+        element = self.find_element(self.APPROVED_MESSAGE)
+        return element
 
     def get_error_message(self):
-        """Возвращает текст сообщения об ошибке, если оно есть"""
-        try:
-            element = self.find_element(self.DECLINED_MESSAGE)
-            return element.text
-        except:
-            # Если элемента нет — возвращаем пустую строку или None
-            return None
-
-    def is_error_message_displayed(self):
-        """Проверяет, есть ли сообщение об ошибке на странице"""
-        try:
-            return self.driver.find_element(*self.DECLINED_MESSAGE).is_displayed()
-        except:
-            return False
-
-    def is_success_message_displayed(self):
-        """Проверяет, есть ли сообщение об успехе на странице"""
-        try:
-            return self.driver.find_element(*self.APPROVED_MESSAGE).is_displayed()
-        except:
-            return False
+        """Проверяет, видимо ли сообщение об успехе."""
+        element = self.find_element(self.DECLINED_MESSAGE)
+        return element

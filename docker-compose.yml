@@ -1,14 +1,15 @@
 services:
   mysql:
     image: mysql:8.0
+    command: --default-authentication-plugin=caching_sha2_password
     container_name: mysql-db
     ports:
       - "3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: app_db
-      MYSQL_USER: app_user
-      MYSQL_PASSWORD: app_pass
+      MYSQL_DATABASE: app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: pass
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -41,9 +42,9 @@ services:
     working_dir: /app
     command: java -jar app.jar
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/app_db?useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: app_user
-      SPRING_DATASOURCE_PASSWORD: app_pass
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/app?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: pass
       PAYMENT_GATEWAY_URL: http://gate-simulator:9999
 
 volumes:

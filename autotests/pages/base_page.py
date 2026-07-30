@@ -1,3 +1,4 @@
+from selenium.common import TimeoutException
 from selenium.webdriver.support.ui import WebDriverWait as WdW
 from selenium.webdriver.support import expected_conditions as ec
 
@@ -8,7 +9,10 @@ class BasePage:
         self.wait = WdW(driver, 10)
 
     def find_element(self, locator):
-        return self.wait.until(ec.visibility_of_element_located(locator))
+        try:
+            return self.wait.until(ec.visibility_of_element_located(locator))
+        except TimeoutException:
+            return None
 
     def click(self, locator):
         self.find_element(locator).click()

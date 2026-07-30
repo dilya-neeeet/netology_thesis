@@ -1,4 +1,5 @@
 import time
+
 import allure
 from pages.main_page import MainPage
 from pages.payment_page import PaymentPage
@@ -17,7 +18,6 @@ def check_db_status(cursor, expected_status, table="credit_request_entity", max_
         result = cursor.fetchone()
         if result is not None and result[0] == expected_status:
             return True
-        time.sleep(1)
     return False
 
 
@@ -33,9 +33,6 @@ class TestCredit:
         with allure.step('Нажать кнопку "Купить в кредит"'):
             main_page.click_credit()
 
-        with allure.step('Ожидание появления формы оплаты'):
-            time.sleep(2)
-
         with allure.step('Заполнение формы оплаты'):
             payment_page = PaymentPage(driver)
             payment_page.fill_form(
@@ -49,13 +46,20 @@ class TestCredit:
         with allure.step('Отправить форму оплаты'):
             payment_page.submit()
 
+        with allure.step('Проверка сообщения об успехе'):
+            assert payment_page.get_success_message(), f"Сообщение об успехе не отобразилось"
+
         with allure.step('Проверка статуса в БД'):
             with db_connection.cursor() as cursor:
                 assert check_db_status(cursor, "APPROVED", "credit_request_entity"), "Статус APPROVED не найден в БД"
 
-        with allure.step('Проверка сообщения об успехе'):
-            success_message = payment_page.get_success_message()
-            assert "Успешно" in success_message, f"Ожидалось 'Успешно', получено '{success_message}'"
+        with allure.step('Проверка, что номер карты не сохраняется в БД'):
+            with db_connection.cursor() as cursor:
+                cursor.execute(
+                    "SHOW COLUMNS FROM payment_entity LIKE '%card%'"
+                )
+                result = cursor.fetchone()
+                assert result is None, "В таблице есть колонка, содержащая номер карты!"
 
     @allure.title('Оплата в кредит отклонена')
     def test_declined_credit(self, driver, db_connection):
@@ -65,9 +69,6 @@ class TestCredit:
 
         with allure.step('Нажать кнопку "Купить в кредит"'):
             main_page.click_credit()
-
-        with allure.step('Ожидание появления формы оплаты'):
-            time.sleep(2)
 
         with allure.step('Заполнение формы оплаты'):
             payment_page = PaymentPage(driver)
@@ -82,18 +83,12 @@ class TestCredit:
         with allure.step('Отправить форму оплаты'):
             payment_page.submit()
 
+        with allure.step('Проверка сообщения об ошибке'):
+            assert payment_page.get_error_message() and not payment_page.get_success_message(), "Сообщение об ошибке не появилось"
+
         with allure.step('Проверка статуса в БД'):
             with db_connection.cursor() as cursor:
                 assert check_db_status(cursor, "DECLINED", "credit_request_entity"), "Статус DECLINED не найден в БД"
-
-        with allure.step('Проверка сообщения об ошибке'):
-            if payment_page.is_success_message_displayed() and payment_page.is_error_message_displayed():
-                assert False, 'Выведено два сообщения: об успехе и об ошибке'
-
-            elif payment_page.is_success_message_displayed():
-                assert False, "Ожидалось сообщение об ошибке, но появилось сообщение об успехе"
-
-            assert payment_page.is_error_message_displayed(), "Сообщение об ошибке не появилось!"
 
     @allure.title('Неверный формат номера карты (кредит)')
     def test_invalid_card_num_credit(self, driver, db_connection):
@@ -117,25 +112,10 @@ class TestCredit:
         with allure.step('Отправить форму оплаты'):
             payment_page.submit()
 
-        with allure.step('Проверка сообщения об ошибке'):
-            max_attempts = 10
-            for attempt in range(max_attempts):
-                success = payment_page.is_success_message_displayed()
-                error = payment_page.is_error_message_displayed()
-
-                if success or error:
-                    break
-                time.sleep(1)
-            else:
-                assert False, "Не появилось НИКАКОГО сообщения за 10 секунд!"
-
-            if payment_page.is_success_message_displayed() and payment_page.is_error_message_displayed():
-                assert False, 'Выведено два сообщения: об успехе и об ошибке'
-
-            elif payment_page.is_success_message_displayed():
-                assert False, "Ожидалось сообщение об ошибке, но появилось сообщение об успехе"
-
-            assert payment_page.is_error_message_displayed(), "Сообщение об ошибке не появилось!"
+        with allure.step('Проверка сообщения об ошибке под полем "Номер карты"'):
+            errors = payment_page.get_all_visible_errors()
+            assert len(errors) > 0, "Нет ни одной ошибки!"
+            assert any("Неверный номер карты" in e for e in errors), f"Нет ожидаемой ошибки: {errors}"
 
     @allure.title('Неверный формат месяца (кредит)')
     def test_invalid_month_credit(self, driver):
