@@ -9,10 +9,7 @@ class BasePage:
         self.wait = WdW(driver, 10)
 
     def find_element(self, locator):
-        try:
-            return self.wait.until(ec.visibility_of_element_located(locator))
-        except TimeoutException:
-            return None
+        return self.wait.until(ec.visibility_of_element_located(locator))
 
     def click(self, locator):
         self.find_element(locator).click()

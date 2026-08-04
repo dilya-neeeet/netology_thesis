@@ -45,7 +45,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/app?useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: app
       SPRING_DATASOURCE_PASSWORD: pass
-      PAYMENT_GATEWAY_URL: http://gate-simulator:9999
+      SPRING_PAYMENT_GATE_URL: http://gate-simulator:9999/payment
+      SPRING_CREDIT_GATE_URL: http://gate-simulator:9999/credit
 
 volumes:
   mysql-data:

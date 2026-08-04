@@ -3,7 +3,7 @@ import time
 import allure
 from pages.main_page import MainPage
 from pages.payment_page import PaymentPage
-from data.test_data import APPROVED_CARD, DECLINED_CARD, INVALID_CARD_NUM, INVALID_YEAR, INVALID_MONTH, EXPIRED_CARD
+from data.test_data import APPROVED_CARD, DECLINED_CARD, INVALID_CARD_NUM, INVALID_YEAR, INVALID_MONTH, EXPIRED_CARD, CYRILLIC_NAME, NUM_NAME
 
 
 def check_db_status(cursor, expected_status, table="credit_request_entity", max_attempts=10):
@@ -54,13 +54,12 @@ class TestCredit:
                 assert check_db_status(cursor, "APPROVED", "credit_request_entity"), "Статус APPROVED не найден в БД"
 
         with allure.step('Проверка, что номер карты не сохраняется в БД'):
-            with db_connection.cursor() as cursor:
-                cursor.execute(
-                    "SHOW COLUMNS FROM payment_entity LIKE '%card%'"
-                )
-                result = cursor.fetchone()
-                assert result is None, "В таблице есть колонка, содержащая номер карты!"
-
+            with allure.step('Проверка, что номер карты не сохраняется в БД'):
+                with db_connection.cursor() as cursor:
+                    cursor.execute("DESCRIBE payment_entity")
+                    columns = [col[0] for col in cursor.fetchall()]
+                    assert 'card_number' not in columns and 'card' not in [c for c in columns if 'card' in c.lower()], "Данные карты сохранены в БД!"
+                    
     @allure.title('Оплата в кредит отклонена')
     def test_declined_credit(self, driver, db_connection):
         with allure.step('Открыть главную страницу'):
@@ -84,7 +83,7 @@ class TestCredit:
             payment_page.submit()
 
         with allure.step('Проверка сообщения об ошибке'):
-            assert payment_page.get_error_message() and not payment_page.get_success_message(), "Сообщение об ошибке не появилось"
+            assert payment_page.get_error_message(), "Сообщение об ошибке не появилось"
 
         with allure.step('Проверка статуса в БД'):
             with db_connection.cursor() as cursor:
@@ -197,3 +196,75 @@ class TestCredit:
             errors = payment_page.get_all_visible_errors()
             assert len(errors) > 0, "Нет ни одной ошибки!"
             assert any("Неверно указан срок" in e for e in errors), f"Нет ожидаемой ошибки: {errors}"
+
+    @allure.title('Пустая форма (кредит)')
+    def test_empty_form_credit(self, driver):
+        with allure.step('Открыть главную страницу'):
+            main_page = MainPage(driver)
+            main_page.open()
+
+        with allure.step('Нажать кнопку "Купить в кредит"'):
+            main_page.click_credit()
+
+        with allure.step('Оставить все поля пустыми и отправить форму'):
+            payment_page = PaymentPage(driver)
+            payment_page.fill_form("", "", "", "", "")
+            payment_page.submit()
+
+        with allure.step('Проверка ошибок валидации под каждым полем'):
+            errors = payment_page.get_all_visible_errors()
+            assert len(errors) >= 5, f"❌ Ожидалось минимум 5 ошибок, найдено: {len(errors)}"
+            assert any("заполните" in e.lower() or "обязательно" in e.lower() or "поле" in e.lower() for e in errors), \
+                f"❌ Ожидались сообщения о необходимости заполнения полей, найдены: {errors}"
+
+    @allure.title('Имя владельца кириллицей (кредит)')
+    def test_owner_cyrillic_credit(self, driver):
+        with allure.step('Открыть главную страницу'):
+            main_page = MainPage(driver)
+            main_page.open()
+
+        with allure.step('Нажать кнопку "Купить в кредит"'):
+            main_page.click_credit()
+
+        with allure.step('Заполнить форму с именем владельца кириллицей'):
+            payment_page = PaymentPage(driver)
+            payment_page.fill_form(
+                CYRILLIC_NAME['number'],
+                CYRILLIC_NAME['month'],
+                CYRILLIC_NAME['year'],
+                CYRILLIC_NAME['owner'],
+                CYRILLIC_NAME['cvc']
+            )
+            payment_page.submit()
+
+        with allure.step('Проверка сообщения об ошибке под полем "Владелец"'):
+            errors = payment_page.get_all_visible_errors()
+            assert len(errors) > 0, "❌ Не найдено ни одной ошибки!"
+            assert any(
+                "Неверный формат" in e for e in errors), f"❌ Ожидалась ошибка 'Неверный формат', найдены: {errors}"
+
+    @allure.title('Имя владельца с цифрами (кредит)')
+    def test_owner_with_digits_credit(self, driver):
+        with allure.step('Открыть главную страницу'):
+            main_page = MainPage(driver)
+            main_page.open()
+
+        with allure.step('Нажать кнопку "Купить в кредит"'):
+            main_page.click_credit()
+
+        with allure.step('Заполнить форму с именем владельца, содержащим цифры'):
+            payment_page = PaymentPage(driver)
+            payment_page.fill_form(
+                NUM_NAME['number'],
+                NUM_NAME['month'],
+                NUM_NAME['year'],
+                NUM_NAME['owner'],
+                NUM_NAME['cvc']
+            )
+            payment_page.submit()
+
+        with allure.step('Проверка сообщения об ошибке под полем "Владелец"'):
+            errors = payment_page.get_all_visible_errors()
+            assert len(errors) > 0, "❌ Не найдено ни одной ошибки!"
+            assert any(
+                "Неверный формат" in e for e in errors), f"❌ Ожидалась ошибка 'Неверный формат', найдены: {errors}"

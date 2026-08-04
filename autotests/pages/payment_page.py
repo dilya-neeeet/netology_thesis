@@ -1,5 +1,7 @@
+from selenium.common import TimeoutException
 from selenium.webdriver.common.by import By
 from .base_page import BasePage
+from selenium.webdriver.support import expected_conditions as ec
 
 
 class PaymentPage(BasePage):
@@ -50,11 +52,14 @@ class PaymentPage(BasePage):
         self.click(self.SUBMIT)
 
     def get_success_message(self):
-        """Проверяет, видимо ли сообщение об успехе."""
-        element = self.find_element(self.APPROVED_MESSAGE)
-        return element
+        try:
+            return self.wait.until(ec.visibility_of_element_located(self.APPROVED_MESSAGE)).is_displayed()
+        except TimeoutException:
+            return False
 
     def get_error_message(self):
-        """Проверяет, видимо ли сообщение об успехе."""
-        element = self.find_element(self.DECLINED_MESSAGE)
-        return element
+        try:
+            return self.wait.until(ec.visibility_of_element_located(self.DECLINED_MESSAGE)).is_displayed()
+        except TimeoutException:
+            return False
+
